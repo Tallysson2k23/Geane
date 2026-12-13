@@ -4,6 +4,7 @@ import { usePathname } from "next/navigation";
 import Account from "./account";
 import { auth } from "../lib/firebase";
 import { readJson } from "../lib/response";
+import { demoSession, type Demo } from "../lib/demo";
 import {
   browserSessionPersistence,
   onAuthStateChanged,
@@ -51,7 +52,8 @@ export default function Panel({
   const mod = decodeURIComponent(pathname.split("/")[2] || initial);
   const account = mod === "Minha conta" || mod === "Auditoria";
   const version = useRef(0);
-  const [data, D] = useState<any>(),
+  const [live, D] = useState<any>(),
+    [demo, setDemo] = useState<Demo>(),
     [msg, S] = useState(""),
     [email, E] = useState(""),
     [edit, X] = useState<Partial<Row>>(),
@@ -63,10 +65,28 @@ export default function Panel({
     [reverse, R] = useState(false),
     [filter, F] = useState(""),
     [busy, W] = useState(false);
-  async function refresh() {
+  const keyFor = (uid: string) => "geane:demo:v1:" + uid;
+  const data = demo ? { ...demo, modules: live?.modules } : live;
+  async function refresh(restore = false) {
     const current = ++version.current;
     const result = await api();
-    if (current === version.current) D(result);
+    if (current !== version.current) return;
+    if (restore || result.u.role !== "Administrador") {
+      let next: Demo | undefined;
+      if (result.u.role === "Administrador") {
+        try {
+          const saved = sessionStorage.getItem(keyFor(result.u.uid));
+          if (saved) next = demoSession(JSON.parse(saved));
+        } catch {
+          S(
+            "Não foi possível recuperar a demonstração. Confira o modo antes de editar.",
+          );
+        }
+      }
+      setDemo(next);
+      X(undefined);
+    }
+    D(result);
   }
   useEffect(() => {
     function sync() {
@@ -78,6 +98,11 @@ export default function Panel({
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
   }, []);
+  useEffect(() => {
+    if (!msg.startsWith("Alterações salvas")) return;
+    const timeout = window.setTimeout(() => S(""), 3200);
+    return () => window.clearTimeout(timeout);
+  }, [msg]);
   function toggle() {
     H(!dark);
     try {
@@ -122,11 +147,12 @@ export default function Panel({
       onAuthStateChanged(auth, (user) => {
         if (!user) {
           version.current++;
+          setDemo(undefined);
           D(undefined);
           if (page !== "acesso") location.replace("/acesso");
           return;
         }
-        if (page !== "acesso") refresh().catch((e) => S(e.message));
+        if (page !== "acesso") refresh(true).catch((e) => S(e.message));
       }),
     [page],
   );
@@ -199,19 +225,55 @@ export default function Panel({
         {msg && <button onClick={logout}>Sair</button>}
       </main>
     );
+  function changeMode() {
+    if (busy || live.u.role !== "Administrador") return;
+    if (
+      demo &&
+      !confirm(
+        "Limpar a demonstração e as alterações simuladas desta aba? Os registros reais serão preservados.",
+      )
+    )
+      return;
+    try {
+      const key = keyFor(live.u.uid);
+      const next = demo ? undefined : demoSession();
+      if (next) sessionStorage.setItem(key, JSON.stringify(next.state));
+      else sessionStorage.removeItem(key);
+      setDemo(next);
+      X(undefined);
+      Q("");
+      S("");
+      window.history.pushState(null, "", "/gestao/Painel");
+    } catch {
+      S(
+        "Não foi possível alterar o modo. Verifique o armazenamento do navegador.",
+      );
+    }
+  }
   const rows: Row[] = data.rows,
     mods: string[] = data.modules,
     section = mods.includes(mod),
-    find = (id: string) => rows.find((r) => r.id === id),
+    rowMap = new Map(rows.map((r) => [r.id, r])),
+    find = (id: string) => rowMap.get(id),
     name = (id: string) => {
       let r = find(id);
       return r ? label(r) : id;
     },
     steps = [...new Set<string>([...stages.split("|"), ...data.custom])];
   async function persist(row: Partial<Row>, file?: File, remove = false) {
-    if (busy) return;
+    if (busy) return false;
     W(true);
     try {
+      if (demo) {
+        if (file?.size)
+          throw Error("Anexos estão desativados durante a demonstração.");
+        const next = demo.save(row, remove);
+        sessionStorage.setItem(keyFor(live.u.uid), JSON.stringify(next.state));
+        setDemo(next);
+        X(undefined);
+        S("Alterações salvas na demonstração");
+        return true;
+      }
       let form = new FormData();
       form.set("row", JSON.stringify(row));
       if (file) form.set("file", file);
@@ -220,8 +282,10 @@ export default function Panel({
       X(undefined);
       await refresh();
       S("Alterações salvas");
+      return true;
     } catch (e) {
       S((e as Error).message);
+      return false;
     } finally {
       W(false);
     }
@@ -241,6 +305,7 @@ export default function Panel({
       ]
     : [];
   const match = (r: Row) =>
+    !q ||
     [r.m, r.owner, ...Object.values(r.d).map(name)]
       .join(" ")
       .toLowerCase()
@@ -322,7 +387,9 @@ export default function Panel({
           {[
             "Minha conta",
             "Auditoria",
-            ...(mods.includes("Configurações") ? ["Configurações"] : []),
+            ...(mods.includes("Configurações")
+              ? ["Configurações", "Demonstração"]
+              : []),
           ].map((x) => (
             <a
               key={x}
@@ -336,6 +403,14 @@ export default function Panel({
         </div>
       </aside>
       <article>
+        {demo && (
+          <div className="demo-banner">
+            <b>DEMONSTRAÇÃO · Dados fictícios</b>
+            <a href="/gestao/Demonstração" onClick={go}>
+              Gerenciar demonstração →
+            </a>
+          </div>
+        )}
         <div className="row toolbar">
           <button aria-label="Menu" onClick={() => M(!mini)}>
             <Menu />
@@ -372,8 +447,47 @@ export default function Panel({
             </div>
           </details>
         )}
-        {account ? (
-          <Account api={api} mod={mod} go={go} user={data.u} rows={rows} />
+        {mod === "Demonstração" && live.u.role === "Administrador" ? (
+          <section className="box demo-control">
+            <strong>
+              {demo ? "Demonstração ativa nesta aba" : "Dados reais em uso"}
+            </strong>
+            <h3>Um ano de operação simulada</h3>
+            <div className="grid">
+              {[
+                ["360", "clientes"],
+                ["180", "imóveis"],
+                ["288", "negociações"],
+                ["84", "fechamentos"],
+              ].map(([n, k]) => (
+                <div key={k}>
+                  <b>{n}</b> {k}
+                </div>
+              ))}
+            </div>
+            <p>
+              O cenário inicial inclui equipe, agenda, crédito, documentos de
+              exemplo e fluxo de caixa. Nenhum imóvel fictício aparece no site
+              público.
+            </p>
+            <p>
+              As alterações ficam nesta aba até você fechá-la ou limpar a
+              demonstração. A próxima ativação recria os exemplos. Use apenas
+              informações fictícias. O envio de arquivos fica desativado.
+            </p>
+            <button onClick={changeMode} disabled={busy}>
+              {demo ? "Limpar dados demonstrativos" : "Ativar demonstração"}
+            </button>
+          </section>
+        ) : account ? (
+          <Account
+            key={demo ? "demo" : "live"}
+            api={demo ? demo.account : api}
+            mod={mod}
+            go={go}
+            user={data.u}
+            rows={rows}
+          />
         ) : section ? (
           <>
             <div className="row">
@@ -483,7 +597,10 @@ export default function Panel({
               : "Nenhuma pendência nos próximos sete dias."}
           </div>
         ) : (
-          <Reports key={mod} {...{ rows, mod, card, persist, data }} />
+          <Reports
+            key={mod + (demo ? "-demo" : "")}
+            {...{ rows, mod, card, persist, data }}
+          />
         )}
 
         {edit && (
@@ -557,6 +674,7 @@ export default function Panel({
                         <input
                           {...props}
                           type={t === "string" ? "text" : t}
+                          disabled={!!demo && t === "file"}
                           step={t === "number" ? "0.01" : undefined}
                         />
                       )}

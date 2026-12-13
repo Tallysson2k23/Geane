@@ -806,3 +806,43 @@ footer {
     flex: 1 1 140px;
   }
 }
+.demo-banner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 15px;
+  background: #ffebd7;
+  color: #702e04;
+  border-left: 4px solid #e86b04;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.demo-banner a {
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dark .demo-banner {
+  background: #482b20;
+  color: #ffd4a3;
+}
+.demo-control {
+  max-width: 850px;
+}
+.demo-control .grid {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+.demo-control .grid div {
+  border-radius: 10px;
+  padding: 16px;
+  background: var(--paper);
+}
+.demo-control .grid b {
+  display: block;
+  font-size: 26px;
+}
+.demo-control button {
+  margin-top: 22px;
+}

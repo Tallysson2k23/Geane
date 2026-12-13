@@ -51,5 +51,7 @@ export const dateTime = (date: string) =>
     dateStyle: "short",
     timeStyle: "medium",
   });
-export const localDay = (date: string) =>
-  new Date(date).toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+const calendar = new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "America/Sao_Paulo",
+});
+export const localDay = (date: string) => calendar.format(new Date(date));

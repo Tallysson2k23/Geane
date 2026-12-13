@@ -337,7 +337,12 @@ export default function Reports({
   const title = isRank
     ? "Ranking de clientes · " + mode
     : subject + " por " + group.toLowerCase();
-  const context = [period, who ? owner(who) : "Toda a equipe", query]
+  const context = [
+    data.demo ? "DEMONSTRAÇÃO • Dados fictícios" : "",
+    period,
+    who ? owner(who) : "Toda a equipe",
+    query,
+  ]
     .filter(Boolean)
     .join(" · ");
   const currency = (i: number) =>
@@ -385,7 +390,10 @@ export default function Reports({
             r.d.Valor ? +r.d.Valor : "",
           ]);
       detail.columns.forEach((c) => (c.width = 30));
-      download(new Blob([await book.xlsx.writeBuffer()]), "relatorio.xlsx");
+      download(
+        new Blob([await book.xlsx.writeBuffer()]),
+        data.demo ? "demonstracao.xlsx" : "relatorio.xlsx",
+      );
     } else
       download(
         new Blob([
@@ -406,7 +414,7 @@ export default function Reports({
               )
               .join("\r\n"),
         ]),
-        "relatorio.csv",
+        data.demo ? "demonstracao.csv" : "relatorio.csv",
       );
   }
   if (mod === "Oportunidades")
@@ -809,13 +817,16 @@ export default function Reports({
               <div className="row">
                 <button
                   disabled={!chosen.length}
-                  onClick={() =>
-                    persist({
-                      ...pref,
-                      m: "Preferências",
-                      d: { ...pref?.d, Indicadores: order.join("|") },
-                    })
-                  }
+                  onClick={async () => {
+                    if (
+                      await persist({
+                        ...pref,
+                        m: "Preferências",
+                        d: { ...pref?.d, Indicadores: order.join("|") },
+                      })
+                    )
+                      N(false);
+                  }}
                 >
                   Salvar indicadores
                 </button>

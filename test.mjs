@@ -184,3 +184,62 @@ test("Ranking por cliente usa centavos, desempata nomes e exclui terceiros e pen
   assert.equal(graph[1].spent, 0.25);
   assert.equal(timeline([], "", "").length, 0);
 });
+import { demoSession } from "./lib/demo.ts";
+import { fields } from "./lib/schema.ts";
+test("Demonstração anual isolada, com vínculos, classificação e lançamentos", () => {
+  for (const today of ["2026-12-13", "2027-01-01"]) {
+    const demo = demoSession({ today, changes: {}, events: [] });
+    const rows = demo.rows,
+      ids = new Map(rows.map((r) => [r.id, r])),
+      by = (m) => rows.filter((r) => r.m === m);
+    assert.equal(ids.size, rows.length);
+    assert.equal(by("Clientes").length, 360);
+    assert.equal(by("Imóveis").length, 180);
+    assert.equal(by("Locações").length, 48);
+    assert.equal(by("Negociações").length, 288);
+    assert.equal(
+      by("Imóveis").filter((r) => r.d.Status === "Vendido").length,
+      36,
+    );
+    assert.equal(
+      by("Financeiro").filter((r) => r.d.Categoria === "Comissão").length,
+      84,
+    );
+    assert.ok(by("Imóveis").every((r) => r.d.Publicado === "Não"));
+    for (const r of rows) {
+      assert.ok(r.created.slice(0, 10) <= today);
+      for (const { key, required, t } of fields(r.m)) {
+        if (required) assert.ok(r.d[key], r.m + key);
+        if (t.startsWith("@") && r.d[key])
+          assert.equal(ids.get(r.d[key])?.m, t.slice(1));
+        if (t.includes("|"))
+          assert.ok(t.split("|").includes(r.d[key]), r.m + key);
+      }
+    }
+    const a = cash(rows);
+    assert.ok(a.received > a.spent && a.spent > 0);
+    assert.equal(timeline([...a.income, ...a.expense], "", "").length, 12);
+    assert.ok(ranking(rows, rows, "Receita recebida").length > 50);
+  }
+});
+test("Edições de apresentação persistem na simulação, sem alterar a base real", () => {
+  const real = all().map((r) => r.id);
+  const demo = demoSession();
+  const next = demo
+    .save({ m: "Preferências", d: { Indicadores: "Clientes|Imóveis" } })
+    .save({
+      m: "Clientes",
+      d: { Nome: "Cliente de ensaio", Telefone: "00000000" },
+    });
+  const restored = demoSession(JSON.parse(JSON.stringify(next.state)));
+  assert.equal(restored.rows.length, demo.rows.length + 2);
+  assert.equal(
+    restored.rows.find((r) => r.m === "Preferências").d.Indicadores,
+    "Clientes|Imóveis",
+  );
+  assert.equal(demoSession().rows.length, demo.rows.length);
+  assert.deepEqual(
+    all().map((r) => r.id),
+    real,
+  );
+});
