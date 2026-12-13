@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { auth } from "../lib/firebase";
+import { readJson } from "../lib/response";
 import {
   browserSessionPersistence,
   onAuthStateChanged,
@@ -24,9 +25,7 @@ export async function api(path = "", body?: FormData) {
   if (path && res.ok) return res.blob();
   if (res.status === 413)
     throw Error("Arquivo muito grande. Envie até 4 MB na Vercel.");
-  let b = await res.json();
-  if (!res.ok) throw Error(b.error);
-  return b;
+  return readJson(res);
 }
 export function download(b: Blob, name: string) {
   let a = document.createElement("a");

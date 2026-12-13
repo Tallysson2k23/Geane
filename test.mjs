@@ -1,4 +1,13 @@
 import test from "node:test";
+import {execFileSync} from "node:child_process";
+import {readJson} from "./lib/response.ts";
+test("Firebase Admin carrega sem require de ES modules",()=>{
+  execFileSync(process.execPath,["--no-experimental-require-module","-e","require('firebase-admin/auth')"]);
+});
+test("Erros vazios e erros de autorização",async()=>{
+  await assert.rejects(readJson(new Response(null,{status:500})),/HTTP 500/);
+  await assert.rejects(readJson(Response.json({error:"Acesso restrito"},{status:403})),/Acesso restrito/);
+});
 import assert from "node:assert/strict";
 import { unitTest } from "./lib/store.ts";
 unitTest();

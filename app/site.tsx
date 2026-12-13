@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { readJson } from "../lib/response";
 import {
   MessageCircle,
   ArrowUpRight,
@@ -43,7 +44,7 @@ export default function Site({ page, id }: { page?: string; id?: string }) {
     [busy, W] = useState(false);
   useEffect(() => {
     fetch("/api?public")
-      .then((r) => r.json())
+      .then(readJson)
       .then((result: Row[]) => {
         set(result);
         if (
