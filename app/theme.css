@@ -788,7 +788,7 @@ footer {
   color: #a9bdcf;
 }
 .dark .toolbar button,
-.dark button:not(.outline, .item, th button) {
+.dark button:not(.outline, .item, th button, .bi button) {
   background: #184567;
 }
 .dark .item:hover {

@@ -130,3 +130,57 @@ test("Auditoria identifica a conta e módulo pelo servidor", async () => {
   assert.equal(log.module, "Clientes");
   assert.equal(log.action, "Cadastro");
 });
+import {
+  ranking,
+  cash,
+  timeline,
+  reportDate,
+  percent,
+} from "./lib/insights.ts";
+test("Ranking por cliente usa centavos, desempata nomes e exclui terceiros e pendências", () => {
+  const r = (m, id, d) => ({ m, id, d, created: "2026-11-02T03:00:00Z" });
+  const a = r("Clientes", "a", { Nome: "Ana" }),
+    b = r("Clientes", "b", { Nome: "Ana" });
+  const deal = r("Negociações", "n", {
+    Cliente: "a",
+    Valor: "550000",
+    Etapa: "Negócio fechado",
+  });
+  const payment = (id, v, d) =>
+    r("Financeiro", id, {
+      Valor: v,
+      Tipo: "Receita",
+      Status: "Pago",
+      Pagamento: "2026-12-05",
+      ...d,
+    });
+  const list = [
+    deal,
+    payment("1", "0.10", { Cliente: "a" }),
+    payment("2", "0.20", { Negociação: "n" }),
+    payment("3", "0.30", { Cliente: "b" }),
+    payment("4", "1000", { Cliente: "b", Tipo: "Terceiros" }),
+    payment("5", "200", { Cliente: "b", Status: "Pendente" }),
+    payment("6", "0.25", { Tipo: "Despesa" }),
+    payment("7", "10", {}),
+  ];
+  const all = [a, b, ...list];
+  const rank = ranking(list, all, "Receita recebida");
+  assert.deepEqual(
+    rank.map((x) => [x.id, x.place, x.value]),
+    [
+      ["a", 1, 0.3],
+      ["b", 1, 0.3],
+    ],
+  );
+  assert.equal(cash(list).balance, 10.35);
+  assert.equal(ranking(list, all, "Volume fechado")[0].value, 550000);
+  assert.equal(ranking(list, all, "Fechamentos")[0].value, 1);
+  assert.equal(percent(0, 0), "—");
+  assert.equal(reportDate(list[1]), "2026-12-05");
+  const graph = timeline(list, "2026-11-01", "2026-12-31");
+  assert.equal(graph.length, 2);
+  assert.equal(graph[1].received, 10.6);
+  assert.equal(graph[1].spent, 0.25);
+  assert.equal(timeline([], "", "").length, 0);
+});

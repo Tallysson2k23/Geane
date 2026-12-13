@@ -1,4 +1,5 @@
 @import "./theme.css";
+@import "./reports.css";
 * {
   box-sizing: border-box;
 }

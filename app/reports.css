@@ -1,0 +1,595 @@
+.bi {
+  --muted: #566c80;
+  --blue: #1679b5;
+  --accent: #b74900;
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+  padding-bottom: 32px;
+}
+.dark .bi {
+  --muted: #b3cbdf;
+  --blue: #65bdf3;
+  --accent: #ffad68;
+}
+.bi p,
+.bi small,
+.bi-foot,
+.bi-legend {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+}
+.bi p {
+  margin: 8px 0 16px;
+}
+.bi h3 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font: 700 18px/1.25 Arial;
+  letter-spacing: -0.4px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.bi h3 svg {
+  color: var(--orange);
+  width: 20px;
+}
+.bi-filter,
+.bi-heading,
+.bi-export,
+.bi-switch,
+.bi-legend,
+.bi-legend span,
+.bi-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.bi-filter {
+  align-items: end;
+  gap: 10px;
+}
+.bi-filter label {
+  flex: 1 1 132px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.bi-filter label svg {
+  vertical-align: middle;
+}
+.bi select,
+.bi input:not([type="checkbox"]),
+.bi .outline {
+  font-size: 14px;
+  height: 41px;
+  padding: 9px 11px;
+  color: var(--ink);
+  font-weight: 400;
+}
+.bi .outline {
+  font-weight: 600;
+}
+.bi-heading,
+.bi-foot {
+  justify-content: space-between;
+}
+.bi-heading select {
+  height: 35px;
+  font-size: 13px;
+  padding: 5px 8px;
+}
+.bi-pair,
+.bi-metrics,
+.bi-choices {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.bi-pair {
+  grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+}
+.bi-box,
+.bi .bi-metric,
+.bi-dialog {
+  min-width: 0;
+  padding: 21px;
+  border-radius: 16px;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  box-shadow: 0 3px 10px #032e4e05;
+}
+.bi-box {
+  display: flex;
+  flex-direction: column;
+}
+.bi .bi-metric {
+  display: grid;
+  text-align: left;
+  gap: 12px;
+  padding: 18px;
+  justify-content: stretch;
+  align-content: start;
+}
+.bi-metric span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 14px;
+}
+.bi-metric svg:first-child {
+  color: var(--accent);
+}
+.bi-metric svg:last-child {
+  margin-left: auto;
+}
+.bi-metric strong {
+  font: 700 clamp(22px, 2.5cqw, 34px)/1.2 Arial;
+  letter-spacing: -0.8px;
+  overflow-wrap: anywhere;
+}
+.bi .bi-metric:first-child {
+  background: #073658;
+  color: #fff;
+  border-color: #073658;
+}
+.bi-metric:first-child small,
+.bi-metric:first-child svg:first-child {
+  color: #ffd4ab;
+}
+.bi .bi-metric:hover,
+.bi .bi-metric:focus-visible {
+  border-color: var(--orange);
+}
+.bi .negative {
+  color: #c64245;
+}
+.dark .bi .negative {
+  color: #ff9194;
+}
+.bi .bi-link,
+.bi .bi-bar,
+.bi .bi-rank,
+.bi .bi-column,
+.bi .bi-switch button {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border-radius: 6px;
+  min-width: 0;
+  text-align: left;
+}
+.bi .bi-link {
+  color: var(--blue);
+  gap: 4px;
+  padding-block: 6px;
+}
+.bi .bi-bar:hover,
+.bi .bi-rank:hover,
+.bi .bi-column:hover {
+  background: var(--paper);
+  filter: none;
+}
+.bi .bi-rank {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  padding: 10px 0;
+}
+.position {
+  background: var(--paper);
+  color: var(--muted);
+  text-align: center;
+  border-radius: 10px;
+  line-height: 32px;
+}
+.bi-rank:first-of-type .position {
+  background: #ffead6;
+  color: #9c4100;
+}
+.bi-name,
+.bi-right {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bi-right {
+  text-align: right;
+  max-width: 37cqw;
+}
+.bi-name b {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.track {
+  display: block;
+  height: 6px;
+  background: var(--line);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.track i {
+  display: block;
+  height: 100%;
+  background: var(--blue);
+  border-radius: 8px;
+}
+.bi-rank:first-of-type i,
+.bi-legend span + span i,
+.bi .bi-column span + span {
+  background: var(--orange);
+}
+.bi-legend {
+  margin: 12px 0 22px;
+  gap: 16px;
+}
+.bi-legend span {
+  gap: 6px;
+}
+.bi-legend i {
+  width: 10px;
+  height: 10px;
+  background: var(--blue);
+  border-radius: 3px;
+}
+.bi-graph {
+  display: flex;
+  gap: 10px;
+  flex: 1;
+  min-height: 190px;
+  margin-bottom: 12px;
+}
+.bi-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  margin: -8px 0 23px;
+}
+.bi-columns {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 32px;
+}
+.bi .bi-column {
+  flex: 1 0 48px;
+  display: flex;
+  align-items: end;
+  position: relative;
+  gap: 3px;
+  border-radius: 0;
+  border-block: 1px dashed var(--line);
+  background-image: linear-gradient(
+    transparent 49.7%,
+    var(--line) 50%,
+    transparent 50.3%
+  );
+}
+.bi-column span {
+  display: block;
+  width: 27%;
+  max-width: 40px;
+  border-radius: 5px 5px 0 0;
+  background: var(--blue);
+}
+.bi-column small {
+  position: absolute;
+  top: calc(100% + 5px);
+  white-space: nowrap;
+  font-size: 12px;
+}
+.bi-foot {
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+  margin-top: auto;
+}
+.bi-foot b {
+  color: var(--ink);
+  display: block;
+  font-size: 16px;
+}
+.bi .bi-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 53px;
+  gap: 7px;
+  padding-block: 9px;
+}
+.bi-bar .track {
+  grid-column: 1/-1;
+}
+.bi-bar small {
+  text-align: right;
+}
+.bi-stock {
+  display: grid;
+  align-items: center;
+  gap: 20px;
+  grid-template-columns: 34% 1fr;
+}
+.bi .bi-donut {
+  width: 100%;
+  border-radius: 50%;
+  aspect-ratio: 1;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  grid-template-columns: 1fr;
+}
+.bi-donut span {
+  display: grid;
+  align-content: center;
+  width: 74%;
+  height: 74%;
+  border-radius: 50%;
+  background: var(--white);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 400;
+}
+.bi-donut b {
+  font-size: 24px;
+}
+.bi-empty {
+  flex: 1;
+  min-height: 150px;
+  border: 1px dashed var(--line);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  text-align: center;
+  color: var(--muted);
+  gap: 12px;
+  background: var(--paper);
+  padding: 16px;
+  margin: 5px 0 16px;
+  font-size: 14px;
+}
+.bi-empty svg {
+  color: var(--blue);
+}
+.bi summary {
+  font-weight: 600;
+}
+.bi-choices {
+  margin-top: 15px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+}
+.bi-choices button {
+  height: auto !important;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.bi-box .bi-filter {
+  margin: 20px 0;
+}
+.bi-switch {
+  padding: 4px;
+  background: var(--paper);
+  border-radius: 10px;
+  gap: 4px;
+}
+.bi .bi-switch button {
+  padding: 9px 16px;
+}
+.bi .bi-switch button[aria-pressed="true"] {
+  background: #073658;
+  color: white;
+}
+.bi-export {
+  gap: 6px;
+}
+.bi-table {
+  overflow: auto;
+}
+.bi-table th {
+  background: var(--paper);
+  font-size: 13px;
+}
+.bi-table th,
+.bi-table td {
+  white-space: nowrap;
+  text-align: right;
+}
+.bi-table th:first-child,
+.bi-table td:first-child {
+  text-align: left;
+}
+.bi-share {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.bi-share .track {
+  width: 78px;
+}
+.bi-dialog {
+  width: min(90vw, 740px);
+  max-height: 82dvh;
+}
+.bi-dialog::backdrop {
+  background: #021a3099;
+}
+@container (max-width:920px) {
+  .bi-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bi-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bi-stock {
+    grid-template-columns: min(150px, 34%) 1fr;
+  }
+  .bi-box {
+    padding: 17px;
+  }
+}
+@container (max-width:480px) {
+  .bi-metrics {
+    gap: 9px;
+  }
+  .bi .bi-metric {
+    padding: 12px;
+    gap: 9px;
+  }
+  .bi-metric span {
+    font-size: 13px;
+  }
+  .bi-metric svg:last-child {
+    display: none;
+  }
+  .bi-metric strong {
+    font-size: 19px;
+  }
+  .bi-metric small {
+    font-size: 12px;
+  }
+  .bi-stock {
+    grid-template-columns: 1fr;
+  }
+  .bi .bi-donut {
+    width: 128px;
+    margin: auto;
+  }
+  .bi .bi-rank {
+    gap: 6px;
+    font-size: 13px;
+  }
+  .bi-filter label {
+    flex-basis: 115px;
+  }
+  .bi-box {
+    padding: 14px;
+  }
+  .bi h3 {
+    font-size: 17px;
+  }
+  .bi-right {
+    max-width: 35cqw;
+  }
+}
+@media print {
+  .bi .bi-filter,
+  .bi .bi-export,
+  .bi-switch,
+  .bi-link svg,
+  .bi-dialog {
+    display: none;
+  }
+  .bi .bi-box {
+    border: 0;
+    padding: 0;
+  }
+  .bi-table {
+    overflow: visible;
+  }
+  .bi-table td,
+  .bi-table th {
+    white-space: normal;
+    font-size: 11px;
+    padding: 5px;
+  }
+  .bi {
+    --ink: #032e4e;
+    --white: white;
+    --paper: #eee;
+    --muted: #333;
+  }
+  .bi-table tr {
+    break-inside: avoid;
+  }
+  .bi .bi-link {
+    font-size: 11px;
+    color: black;
+  }
+  .bi-share .track {
+    display: none;
+  }
+}
+.bi-columns {
+  padding-bottom: 42px;
+}
+.bi .bi-column {
+  flex-basis: 32px;
+}
+.bi-column small {
+  font-size: 11px;
+  line-height: 14px;
+  text-align: center;
+}
+.bi-box .bi-table {
+  min-width: 0;
+  max-width: 100%;
+}
+.bi-table .bi-link {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media screen {
+  @container (max-width:680px) {
+    .bi-table table,
+    .bi-table tbody {
+      display: block;
+      width: 100%;
+    }
+    .bi-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .bi-table tr {
+      display: block;
+      padding: 10px 0;
+      border-top: 1px solid var(--line);
+    }
+    .bi-table td {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 5px 0;
+      max-width: none;
+      border: none;
+      white-space: normal;
+      font-weight: 600;
+    }
+    .bi-table td:before {
+      content: attr(data-label);
+      color: var(--muted);
+      font-weight: 400;
+      font-size: 13px;
+    }
+    .bi-table .bi-link {
+      justify-content: flex-end;
+      text-align: right;
+    }
+    .bi-share .track {
+      width: 50px;
+    }
+    .bi .bi-column {
+      flex-basis: 27px;
+    }
+    .bi-column small {
+      font-size: 10px;
+    }
+  }
+}
