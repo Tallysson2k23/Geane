@@ -1,0 +1,16 @@
+node_modules
+.next
+.env*
+data
+*.log
+next-env.d.ts
+*.tsbuildinfo
+.vercel
+*.pem
+*.key
+*.sqlite*
+*.firestore.v8
+*firebase-adminsdk*.json
+*service*account*.json
+geanepinheirodatabase-*.json
+*.zip

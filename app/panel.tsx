@@ -1,0 +1,552 @@
+"use client";
+import { useEffect, useState } from "react";
+import { auth } from "../lib/firebase";
+import {
+  browserSessionPersistence,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  setPersistence,
+  signInWithEmailAndPassword,
+  signOut,
+} from "firebase/auth";
+import { type Row, money, fields, stages, label } from "../lib/schema";
+import { Brand } from "./site";
+import { Menu, Moon, Bell, LogOut } from "lucide-react";
+import Reports from "./reports";
+export async function api(path = "", body?: FormData) {
+  const res = await fetch("/api" + path, {
+    headers: {
+      Authorization: "Bearer " + (await auth.currentUser?.getIdToken()),
+    },
+    method: body ? "POST" : "GET",
+    body,
+  });
+  if (path && res.ok) return res.blob();
+  if (res.status === 413)
+    throw Error("Arquivo muito grande. Envie até 4 MB na Vercel.");
+  let b = await res.json();
+  if (!res.ok) throw Error(b.error);
+  return b;
+}
+export function download(b: Blob, name: string) {
+  let a = document.createElement("a");
+  a.href = URL.createObjectURL(b);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+}
+export default function Panel({ page, mod }: { page: string; mod: string }) {
+  const [data, D] = useState<any>(),
+    [msg, S] = useState(""),
+    [email, E] = useState(""),
+    [edit, X] = useState<Partial<Row>>(),
+    [q, Q] = useState(""),
+    [board, B] = useState(true),
+    [dark, H] = useState(false),
+    [mini, M] = useState(false),
+    [sort, O] = useState(""),
+    [reverse, R] = useState(false),
+    [filter, F] = useState(""),
+    [busy, W] = useState(false);
+  async function refresh() {
+    D(await api());
+  }
+  useEffect(
+    () =>
+      onAuthStateChanged(auth, (user) => {
+        if (!user) {
+          if (page !== "acesso") location.replace("/acesso");
+          return;
+        }
+        if (page !== "acesso") refresh().catch((e) => S(e.message));
+      }),
+    [page],
+  );
+  async function logout() {
+    await signOut(auth);
+    location.replace("/acesso");
+  }
+  if (page === "acesso")
+    return (
+      <div className="login">
+        <form
+          className="box stack"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            let password = String(new FormData(e.currentTarget).get("senha"));
+            try {
+              await setPersistence(auth, browserSessionPersistence);
+              await signInWithEmailAndPassword(auth, email, password);
+              await api();
+              location.replace("/gestao");
+            } catch (e) {
+              S(
+                e instanceof Error && !e.message.includes("Firebase")
+                  ? e.message
+                  : "Confira seu e-mail, senha e a configuração do Firebase.",
+              );
+            }
+          }}
+        >
+          <Brand />
+          <h2>Acessar sistema</h2>
+          <label>
+            E-mail
+            <input
+              required
+              type="email"
+              value={email}
+              onChange={(e) => E(e.target.value)}
+            />
+          </label>
+          <label>
+            Senha
+            <input required type="password" name="senha" />
+          </label>
+          <button>Entrar</button>
+          <button
+            className="outline"
+            type="button"
+            onClick={() =>
+              sendPasswordResetEmail(auth, email)
+                .then(() => S("Confira sua caixa de entrada."))
+                .catch(() => S("Confira seu e-mail e tente novamente."))
+            }
+          >
+            Recuperar senha
+          </button>
+          <output>{msg}</output>
+        </form>
+      </div>
+    );
+  if (!data)
+    return (
+      <main>
+        {msg || "Verificando acesso…"}
+        {msg && <button onClick={logout}>Sair</button>}
+      </main>
+    );
+  const rows: Row[] = data.rows,
+    mods: string[] = data.modules,
+    section = mods.includes(mod),
+    find = (id: string) => rows.find((r) => r.id === id),
+    name = (id: string) => {
+      let r = find(id);
+      return r ? label(r) : id;
+    },
+    steps = [...new Set<string>([...stages.split("|"), ...data.custom])];
+  async function persist(row: Partial<Row>, file?: File, remove = false) {
+    if (busy) return;
+    W(true);
+    try {
+      let form = new FormData();
+      form.set("row", JSON.stringify(row));
+      if (file) form.set("file", file);
+      if (remove) form.set("remove", "1");
+      await api("", form);
+      X(undefined);
+      await refresh();
+      S("Alterações salvas");
+    } catch (e) {
+      S((e as Error).message);
+    } finally {
+      W(false);
+    }
+  }
+  const val = (r: Row, k: string) =>
+    k === "Responsável" ? r.owner : name(r.d[k] || "");
+  const columns = section
+    ? [
+        ...fields(mod)
+          .slice(0, 6)
+          .map((x) => x.key),
+        "Responsável",
+      ]
+    : [];
+  const match = (r: Row) =>
+    [r.m, r.owner, ...Object.values(r.d).map(name)]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.toLowerCase());
+  let list = rows
+    .filter(
+      (r) =>
+        r.m === mod &&
+        match(r) &&
+        (!filter || Object.values(r.d).includes(filter)),
+    )
+    .sort((a, b) =>
+      sort
+        ? val(a, sort).localeCompare(val(b, sort), "pt", { numeric: true }) *
+          (reverse ? -1 : 1)
+        : 0,
+    );
+  const alerts = rows.filter(
+    (r) =>
+      !["Pago", "Concluído", "Encerrado", "Rescindido"].includes(r.d.Status) &&
+      [
+        "Retorno",
+        "Reavaliação",
+        "Término",
+        "Vencimento",
+        "Validade",
+        "Data",
+      ].some((k) => r.d[k] && Date.parse(r.d[k]) <= Date.now() + 7 * 86400000),
+  );
+  const card = (r: Row) => (
+    <button type="button" key={r.id} className="item" onClick={() => X(r)}>
+      <small>
+        {r.m} · {r.d.Cliente && name(r.d.Cliente)}
+      </small>
+      <b>{label(r)}</b>
+      {r.d.Valor && money(r.d.Valor)}{" "}
+      {r.d.Desde &&
+        Math.floor((Date.now() - Date.parse(r.d.Desde)) / 86400000) +
+          " dias na etapa"}
+      {r.d.Data ||
+        r.d.Retorno ||
+        r.d.Reavaliação ||
+        r.d.Vencimento ||
+        r.d.Término ||
+        r.d.Validade}
+    </button>
+  );
+  const m = edit?.m || "",
+    current = edit?.id ? find(edit.id) : undefined,
+    related = current
+      ? rows.filter((x) => Object.values(x.d).includes(current.id))
+      : [];
+  return (
+    <div
+      className={"workspace " + (dark ? "dark " : "") + (mini ? "mini" : "")}
+    >
+      <aside>
+        <Brand />
+        {[
+          "Painel",
+          ...mods.filter((x) => x !== "Preferências"),
+          "Oportunidades",
+          "Relatórios",
+          "Notificações",
+        ].map((x) => (
+          <a
+            key={x}
+            className={mod === x ? "selected" : ""}
+            href={"/gestao/" + x}
+          >
+            {x}
+          </a>
+        ))}
+      </aside>
+      <article>
+        <div className="row toolbar">
+          <button aria-label="Menu" onClick={() => M(!mini)}>
+            <Menu />
+          </button>
+          <input
+            placeholder="Pesquisa global"
+            value={q}
+            onChange={(e) => Q(e.target.value)}
+          />
+          <button aria-label="Tema" onClick={() => H(!dark)}>
+            <Moon />
+          </button>
+          <a href="/gestao/Notificações">
+            <Bell size={18} /> {alerts.length}
+          </a>
+          <button aria-label="Sair" onClick={logout}>
+            <LogOut />
+          </button>
+        </div>
+        <small>
+          {data.u.email} · {data.u.role}
+        </small>
+        <div className="row">
+          <h2>{mod}</h2>
+          {section && (
+            <button onClick={() => X({ m: mod })}>+ Novo registro</button>
+          )}
+        </div>
+        {q && (
+          <details open>
+            <summary>Resultados globais</summary>
+            <div className="grid">
+              {rows.filter(match).slice(0, 30).map(card)}
+            </div>
+          </details>
+        )}
+        {section ? (
+          <>
+            <div className="row">
+              <select
+                aria-label="Filtro"
+                value={filter}
+                onChange={(e) => F(e.target.value)}
+              >
+                <option value="">Todos os registros</option>
+                {fields(mod)
+                  .filter((x) => x.t.includes("|"))
+                  .map((x) => (
+                    <optgroup key={x.key} label={x.key}>
+                      {x.t.split("|").map((y) => (
+                        <option key={y}>{y}</option>
+                      ))}
+                    </optgroup>
+                  ))}
+              </select>
+              {mod === "Negociações" && (
+                <button onClick={() => B(!board)}>
+                  {board ? "Lista" : "Kanban"}
+                </button>
+              )}
+              <small>{list.length} registros</small>
+            </div>
+            {mod === "Negociações" && board ? (
+              <div className="kanban">
+                {steps.map((s) => (
+                  <div
+                    key={s}
+                    onDragOver={(e) => e.preventDefault()}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      let r = find(e.dataTransfer.getData("text/plain"));
+                      if (r?.m === "Negociações") {
+                        let n = { ...r, d: { ...r.d, Etapa: s } };
+                        if (
+                          ["Negócio fechado", "Negociação perdida"].includes(s)
+                        )
+                          X(n);
+                        else persist(n);
+                      }
+                    }}
+                  >
+                    <b>{s}</b>
+                    {list
+                      .filter((r) => r.d.Etapa === s)
+                      .map((r) => (
+                        <div
+                          key={r.id}
+                          draggable
+                          onDragStart={(e) =>
+                            e.dataTransfer.setData("text/plain", r.id)
+                          }
+                        >
+                          {card(r)}
+                        </div>
+                      ))}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      {columns.map((k) => (
+                        <th key={k}>
+                          <button
+                            onClick={() => {
+                              O(k);
+                              R(k === sort && !reverse);
+                            }}
+                          >
+                            {k} ↕
+                          </button>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map((r) => (
+                      <tr key={r.id} onClick={() => X(r)}>
+                        {columns.map((k, i) => (
+                          <td key={k}>
+                            {i ? (
+                              val(r, k)
+                            ) : (
+                              <button className="outline">
+                                {val(r, k) || "Abrir"}
+                              </button>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        ) : mod === "Notificações" ? (
+          <div className="grid">
+            {alerts.length
+              ? alerts.map(card)
+              : "Nenhuma pendência nos próximos sete dias."}
+          </div>
+        ) : (
+          <Reports {...{ rows, mod, card, persist, data }} />
+        )}
+
+        {edit && (
+          <div className="shade">
+            <form
+              key={edit.id || m}
+              className="box modal"
+              onSubmit={(e) => {
+                e.preventDefault();
+                let f = new FormData(e.currentTarget),
+                  d: Record<string, string> = {};
+                for (let { key, t } of fields(m))
+                  if (t !== "file") d[key] = String(f.get(key) || "");
+                persist(
+                  {
+                    ...edit,
+                    d,
+                    owner: String(f.get("_owner") || edit.owner || ""),
+                  },
+                  f.get("Arquivo") as File,
+                );
+              }}
+            >
+              <div className="row">
+                <h2>{m}</h2>
+                <button type="button" onClick={() => X(undefined)}>
+                  Fechar
+                </button>
+              </div>
+              <div className="grid">
+                {fields(m).map(({ key, t, required }) => {
+                  let props = {
+                    name: key,
+                    required,
+                    defaultValue: edit.d?.[key],
+                  };
+                  return (
+                    <label key={key}>
+                      {key}
+                      {required ? " *" : ""}
+                      {key === "Fotos"
+                        ? " (URLs HTTPS separadas por espaço)"
+                        : key === "Etapas"
+                          ? " (extras separadas por |)"
+                          : ""}
+                      {t.startsWith("@") ? (
+                        <select {...props}>
+                          <option value="">Selecione</option>
+                          {rows
+                            .filter((r) => r.m === t.slice(1))
+                            .map((r) => (
+                              <option key={r.id} value={r.id}>
+                                {label(r)} ·{" "}
+                                {r.d.Código || r.d.Telefone || r.id.slice(0, 6)}
+                              </option>
+                            ))}
+                        </select>
+                      ) : t.includes("|") ? (
+                        <select {...props}>
+                          {(key === "Etapa" ? steps : t.split("|")).map((x) => (
+                            <option key={x}>{x}</option>
+                          ))}
+                        </select>
+                      ) : t === "text" ? (
+                        <textarea {...props} />
+                      ) : (
+                        <input
+                          {...props}
+                          type={t === "string" ? "text" : t}
+                          step={t === "number" ? "0.01" : undefined}
+                        />
+                      )}
+                    </label>
+                  );
+                })}
+                {data.boss && (
+                  <label>
+                    Responsável
+                    <input
+                      name="_owner"
+                      defaultValue={edit.owner || data.u.email}
+                    />
+                  </label>
+                )}
+              </div>
+              <div className="row">
+                <button disabled={busy}>Salvar</button>
+                {current && data.boss && (
+                  <button
+                    className="outline"
+                    type="button"
+                    onClick={() =>
+                      confirm("Arquivar este registro?") &&
+                      persist(current, undefined, true)
+                    }
+                  >
+                    Arquivar
+                  </button>
+                )}
+              </div>
+              {current && (
+                <>
+                  <h3>Histórico e vínculos</h3>
+                  {m === "Clientes" && (
+                    <p>
+                      Receita recebida ·{" "}
+                      {money(
+                        related
+                          .filter(
+                            (x) =>
+                              x.m === "Financeiro" &&
+                              x.d.Status === "Pago" &&
+                              x.d.Tipo === "Receita",
+                          )
+                          .reduce((a, x) => a + Number(x.d.Valor), 0),
+                      )}
+                    </p>
+                  )}
+                  {data.files
+                    .filter((f: any) => f.record === current.id)
+                    .map((f: any) => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() =>
+                          api("?file=" + f.id).then((b) => download(b, f.name))
+                        }
+                      >
+                        {f.name} · {f.at.slice(0, 10)}
+                      </button>
+                    ))}
+                  <div className="grid">{related.map(card)}</div>
+                  {data.events
+                    .filter((e: any) =>
+                      [current, ...related].some((x) => x.id === e.record),
+                    )
+                    .map((e: any) => (
+                      <details key={e.seq}>
+                        <summary>
+                          {new Date(e.at).toLocaleString("pt-BR")} · {e.actor} ·{" "}
+                          {e.action} · {name(e.record)}
+                        </summary>
+                        {Object.entries(JSON.parse(e.snapshot)).map(([k, v]) =>
+                          v ? (
+                            <p key={k}>
+                              {k} · {name(String(v))}
+                            </p>
+                          ) : null,
+                        )}
+                      </details>
+                    ))}
+                </>
+              )}
+            </form>
+          </div>
+        )}
+        {msg && (
+          <button className="toast" onClick={() => S("")}>
+            {msg} ×
+          </button>
+        )}
+      </article>
+    </div>
+  );
+}
