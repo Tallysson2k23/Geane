@@ -2,6 +2,8 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { cloud } from "./cloud.ts";
 import type { Row } from "./schema.ts";
 type Event = {
+  uid?: string;
+  module?: string;
   record: string;
   actor: string;
   action: string;
@@ -103,7 +105,10 @@ export async function history(ids: Set<string>) {
         .collection("gp_" + k)
         .where("record", "in", keys.slice(i, i + 30))
         .get();
-      for (let x of q.docs) result[k].push({ ...x.data(), seq: x.id });
+      for (let x of q.docs) {
+        const { uid, ...entry } = x.data();
+        result[k].push({ ...entry, seq: x.id });
+      }
     }
   }
   for (let a of Object.values(result))

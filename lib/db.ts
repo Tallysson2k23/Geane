@@ -1,7 +1,7 @@
 import { schemas, fields, day, type Row } from "./schema.ts";
 import { current, put } from "./store.ts";
 export { transaction } from "./store.ts";
-export type User = { email: string; role: string };
+export type User = { email: string; role: string; uid?: string };
 export const admin = (u: User) => u.role === "Administrador";
 export const boss = (u: User) => admin(u) || u.role === "Gerente";
 export function modules(u: User) {
@@ -53,6 +53,8 @@ export function log(r: Row, u: User, a: string) {
   current().events.push({
     record: r.id,
     actor: u.email,
+    ...(u.uid ? { uid: u.uid } : {}),
+    module: r.m,
     action: a,
     at: new Date().toISOString(),
     snapshot: JSON.stringify(r.d),

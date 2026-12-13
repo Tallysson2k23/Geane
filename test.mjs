@@ -1,12 +1,22 @@
 import test from "node:test";
-import {execFileSync} from "node:child_process";
-import {readJson} from "./lib/response.ts";
-test("Firebase Admin carrega sem require de ES modules",()=>{
-  execFileSync(process.execPath,["--no-experimental-require-module","-e","require('firebase-admin/auth')"]);
+import { execFileSync } from "node:child_process";
+import { readJson } from "./lib/response.ts";
+test("Firebase Admin carrega sem require de ES modules", () => {
+  execFileSync(process.execPath, [
+    "--no-experimental-require-module",
+    "-e",
+    "require('firebase-admin/auth')",
+  ]);
 });
-test("Erros vazios e erros de autorização",async()=>{
-  await assert.rejects(readJson(new Response(null,{status:500})),/HTTP 500/);
-  await assert.rejects(readJson(Response.json({error:"Acesso restrito"},{status:403})),/Acesso restrito/);
+test("Erros vazios e erros de autorização", async () => {
+  await assert.rejects(
+    readJson(new Response(null, { status: 500 })),
+    /HTTP 500/,
+  );
+  await assert.rejects(
+    readJson(Response.json({ error: "Acesso restrito" }, { status: 403 })),
+    /Acesso restrito/,
+  );
 });
 import assert from "node:assert/strict";
 import { unitTest } from "./lib/store.ts";
@@ -88,4 +98,35 @@ test("Credencial de produção exige conta do projeto", () => {
     serverCredentials(JSON.stringify(key)).client_email,
     key.client_email,
   );
+});
+import { loginDetails, localDay, dateTime } from "./lib/access.ts";
+test("Login usa horário de Brasília e localização aproximada sem armazenar IP", () => {
+  const h = new Headers({
+    "x-vercel-ip-city": "S%C3%A3o%20Paulo",
+    "x-vercel-ip-country-region": "SP",
+    "x-vercel-ip-country": "BR",
+    "user-agent": "Windows Chrome/100",
+    "x-forwarded-for": "192.0.2.1",
+  });
+  const a = loginDetails(h, Date.parse("2026-12-13T02:59:00Z") / 1000, true);
+  assert.equal(a.location, "São Paulo, SP, BR");
+  assert.equal(a.device, "Chrome · Windows");
+  assert.equal(localDay(a.at), "2026-12-12");
+  assert.match(dateTime(a.at), /23:59:00/);
+  assert.equal(loginDetails(h, 1, false).location, "Localização indisponível");
+  assert.equal(JSON.stringify(a).includes("192.0.2.1"), false);
+});
+test("Auditoria identifica a conta e módulo pelo servidor", async () => {
+  const { current } = await import("./lib/store.ts");
+  const actor = { ...user, uid: "uid-teste" };
+  const row = transaction(() =>
+    save(actor, {
+      m: "Clientes",
+      d: { Nome: "Teste de auditoria", Telefone: "11111111" },
+    }),
+  );
+  const log = current().events.find((x) => x.record === row.id);
+  assert.equal(log.uid, actor.uid);
+  assert.equal(log.module, "Clientes");
+  assert.equal(log.action, "Cadastro");
 });

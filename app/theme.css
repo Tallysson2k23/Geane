@@ -712,3 +712,97 @@ footer {
   background: #e5edf5;
   border-color: var(--orange);
 }
+.settings-group {
+  margin: 18px 0;
+  padding-top: 16px;
+  border-top: 1px solid #ffffff36;
+}
+.settings-group strong,
+.account-tabs,
+.account-tabs a,
+.access-card b,
+.access-card span {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.settings-group strong {
+  padding: 0 14px 8px;
+  color: #ffbf87;
+  font-size: 14px;
+}
+.account-tabs {
+  border-bottom: 1px solid var(--line);
+  margin: 12px 0 22px;
+  gap: 22px;
+}
+.account-tabs a {
+  padding: 12px 2px;
+  font-weight: bold;
+  border-bottom: 3px solid transparent;
+}
+.account-tabs [aria-current="page"] {
+  border-color: var(--orange);
+}
+.access-card {
+  min-width: 0;
+}
+.access-card h3 {
+  font: 600 clamp(18px, 2vw, 24px)/1.3 Arial;
+  letter-spacing: -0.6px;
+  margin: 18px 0 12px;
+}
+.access-card b svg {
+  color: var(--orange);
+}
+.access-card span {
+  margin: 8px 0;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+.account p {
+  font-size: 14px;
+  padding: 4px 10px;
+}
+.account td:first-child {
+  white-space: nowrap;
+}
+.account tr {
+  cursor: default;
+}
+.start-panel {
+  display: grid;
+  place-content: center;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+}
+.dark .brand img {
+  mix-blend-mode: normal;
+}
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #a9bdcf;
+}
+.dark .toolbar button,
+.dark button:not(.outline, .item, th button) {
+  background: #184567;
+}
+.dark .item:hover {
+  background: #1c405e;
+}
+.dark .account-tabs a {
+  color: var(--ink);
+}
+@media (max-width: 520px) {
+  .account-tabs {
+    gap: 16px;
+    font-size: 14px;
+  }
+  .account .row > * {
+    flex: 1 1 140px;
+  }
+}

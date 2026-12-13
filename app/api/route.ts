@@ -1,4 +1,5 @@
 import { cloud } from "../../lib/cloud";
+import { loginDetails } from "../../lib/access";
 import { withStore, upload, downloadFile, history } from "../../lib/store";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
@@ -29,6 +30,7 @@ async function verify(req: Request) {
   return {
     email: info.email.toLowerCase(),
     uid: info.uid,
+    authTime: info.auth_time,
     email_verified: info.email_verified,
   };
 }
@@ -48,7 +50,13 @@ async function identity(info: {
             (r) => r.m === "Equipe" && r.d.Email.toLowerCase() === email,
           )?.d.Perfil
         : null;
-  if (role) return { email, role };
+  if (role) return { email, role, uid: info.uid };
+}
+function logins(uid: string) {
+  return cloud()
+    .collection("gp_accounts")
+    .doc(encodeURIComponent(uid))
+    .collection("logins");
 }
 export async function GET(req: Request) {
   let url = new URL(req.url);
@@ -68,6 +76,42 @@ export async function GET(req: Request) {
           },
           { status: 403 },
         );
+      if (url.searchParams.has("account")) {
+        const [accesses, events] = await Promise.all([
+          logins(info.uid).orderBy("at", "desc").limit(50).get(),
+          cloud()
+            .collection("gp_events")
+            .where("actor", "==", u.email)
+            .select("uid", "action", "at", "module", "record")
+            .get(),
+        ]);
+        const visible = new Map(
+          all()
+            .filter((r) => allowed(u!, r))
+            .map((r) => [r.id, r.m]),
+        );
+        return json(
+          {
+            session: new Date(info.authTime * 1000).toISOString(),
+            accesses: accesses.docs.map((x) => x.data()),
+            actions: events.docs
+              .filter((x) =>
+                x.get("uid")
+                  ? x.get("uid") === info.uid
+                  : visible.has(x.get("record")),
+              )
+              .map((x) => ({
+                id: x.id,
+                at: x.get("at"),
+                action: x.get("action"),
+                record: x.get("record"),
+                module:
+                  x.get("module") || visible.get(x.get("record")) || "Registro",
+              })),
+          },
+          { headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
       let file = url.searchParams.get("file");
       if (file) {
         const f = await downloadFile(file, (r) => allowed(u!, r));
@@ -170,6 +214,31 @@ export async function POST(req: Request) {
     }
     const info = await verify(req);
     if (!info) return json({ error: "Sem autorização" }, { status: 403 });
+    if (new URL(req.url).searchParams.has("login")) {
+      return await withStore("read", async () => {
+        if (!(await identity(info)))
+          return json(
+            {
+              error:
+                "Acesso restrito. Confira a autorização da conta e a verificação do e-mail.",
+            },
+            { status: 403 },
+          );
+        const ref = logins(info.uid).doc(String(info.authTime));
+        await cloud().runTransaction(async (tx) => {
+          if (!(await tx.get(ref)).exists)
+            tx.create(
+              ref,
+              loginDetails(
+                req.headers,
+                info.authTime,
+                process.env.VERCEL === "1",
+              ),
+            );
+        });
+        return json({ ok: true });
+      });
+    }
     const form = await req.formData();
     return await withStore("write", async () => {
       const u = await identity(info);

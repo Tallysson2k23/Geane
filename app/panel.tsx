@@ -1,5 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { usePathname } from "next/navigation";
+import Account from "./account";
 import { auth } from "../lib/firebase";
 import { readJson } from "../lib/response";
 import {
@@ -12,7 +14,7 @@ import {
 } from "firebase/auth";
 import { type Row, money, fields, stages, label } from "../lib/schema";
 import { Brand } from "./site";
-import { Menu, Moon, Bell, LogOut } from "lucide-react";
+import { Menu, Moon, Sun, Bell, LogOut, Settings } from "lucide-react";
 import Reports from "./reports";
 export async function api(path = "", body?: FormData) {
   const res = await fetch("/api" + path, {
@@ -22,7 +24,11 @@ export async function api(path = "", body?: FormData) {
     method: body ? "POST" : "GET",
     body,
   });
-  if (path && res.ok) return res.blob();
+  if (path.startsWith("?file=") && res.ok) return res.blob();
+  if (res.status === 403 && auth.currentUser && path === "") {
+    await signOut(auth);
+    throw Error("Acesso encerrado");
+  }
   if (res.status === 413)
     throw Error("Arquivo muito grande. Envie até 4 MB na Vercel.");
   return readJson(res);
@@ -34,7 +40,17 @@ export function download(b: Blob, name: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 30000);
 }
-export default function Panel({ page, mod }: { page: string; mod: string }) {
+export default function Panel({
+  page,
+  mod: initial,
+}: {
+  page: string;
+  mod: string;
+}) {
+  const pathname = usePathname();
+  const mod = decodeURIComponent(pathname.split("/")[2] || initial);
+  const account = mod === "Minha conta" || mod === "Auditoria";
+  const version = useRef(0);
   const [data, D] = useState<any>(),
     [msg, S] = useState(""),
     [email, E] = useState(""),
@@ -48,12 +64,65 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
     [filter, F] = useState(""),
     [busy, W] = useState(false);
   async function refresh() {
-    D(await api());
+    const current = ++version.current;
+    const result = await api();
+    if (current === version.current) D(result);
   }
+  useEffect(() => {
+    function sync() {
+      try {
+        H(localStorage.getItem("geane:theme") === "dark");
+      } catch {}
+    }
+    sync();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+  function toggle() {
+    H(!dark);
+    try {
+      localStorage.setItem("geane:theme", dark ? "light" : "dark");
+    } catch {}
+  }
+  function go(e: React.MouseEvent<HTMLAnchorElement>) {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0)
+      return;
+    e.preventDefault();
+    if (e.currentTarget.pathname !== location.pathname)
+      window.history.pushState(null, "", e.currentTarget.href);
+  }
+  useEffect(() => {
+    Q("");
+    F("");
+    O("");
+    R(false);
+    X(undefined);
+    B(true);
+    if (matchMedia("(max-width:1050px)").matches) M(false);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pathname]);
+  useEffect(() => {
+    if (page === "acesso") return;
+    let last = Date.now();
+    function update() {
+      if (document.hidden || !auth.currentUser || Date.now() - last < 30000)
+        return;
+      last = Date.now();
+      refresh().catch((e) => S(e.message));
+    }
+    const timer = setInterval(update, 90000);
+    window.addEventListener("focus", update);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", update);
+    };
+  }, [page]);
   useEffect(
     () =>
       onAuthStateChanged(auth, (user) => {
         if (!user) {
+          version.current++;
+          D(undefined);
           if (page !== "acesso") location.replace("/acesso");
           return;
         }
@@ -67,7 +136,7 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
   }
   if (page === "acesso")
     return (
-      <div className="login">
+      <div className={dark ? "login dark" : "login"}>
         <form
           className="box stack"
           onSubmit={async (e) => {
@@ -76,7 +145,7 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
             try {
               await setPersistence(auth, browserSessionPersistence);
               await signInWithEmailAndPassword(auth, email, password);
-              await api();
+              await api("?login", new FormData());
               location.replace("/gestao");
             } catch (e) {
               S(
@@ -120,8 +189,13 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
     );
   if (!data)
     return (
-      <main>
-        {msg || "Verificando acesso…"}
+      <main className={"start-panel " + (dark ? "dark" : "")}>
+        {msg || (
+          <div role="status" aria-label="Abrindo sistema">
+            <Brand />
+            <progress />
+          </div>
+        )}
         {msg && <button onClick={logout}>Sair</button>}
       </main>
     );
@@ -153,7 +227,11 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
     }
   }
   const val = (r: Row, k: string) =>
-    k === "Responsável" ? r.owner : name(r.d[k] || "");
+    k === "Responsável"
+      ? r.owner === data.u.email
+        ? "Você"
+        : r.owner
+      : name(r.d[k] || "");
   const columns = section
     ? [
         ...fields(mod)
@@ -223,7 +301,7 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
         <Brand />
         {[
           "Painel",
-          ...mods.filter((x) => x !== "Preferências"),
+          ...mods.filter((x) => !["Preferências", "Configurações"].includes(x)),
           "Oportunidades",
           "Relatórios",
           "Notificações",
@@ -232,10 +310,30 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
             key={x}
             className={mod === x ? "selected" : ""}
             href={"/gestao/" + x}
+            onClick={go}
           >
             {x}
           </a>
         ))}
+        <div className="settings-group">
+          <strong>
+            <Settings size={16} /> Configurações
+          </strong>
+          {[
+            "Minha conta",
+            "Auditoria",
+            ...(mods.includes("Configurações") ? ["Configurações"] : []),
+          ].map((x) => (
+            <a
+              key={x}
+              onClick={go}
+              className={mod === x ? "selected" : ""}
+              href={"/gestao/" + x}
+            >
+              {x === "Configurações" ? "Empresa" : x}
+            </a>
+          ))}
+        </div>
       </aside>
       <article>
         <div className="row toolbar">
@@ -247,19 +345,19 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
             value={q}
             onChange={(e) => Q(e.target.value)}
           />
-          <button aria-label="Tema" onClick={() => H(!dark)}>
-            <Moon />
+          <button
+            aria-label={dark ? "Ativar modo claro" : "Ativar modo escuro"}
+            onClick={toggle}
+          >
+            {dark ? <Sun /> : <Moon />}
           </button>
-          <a href="/gestao/Notificações">
+          <a href="/gestao/Notificações" onClick={go}>
             <Bell size={18} /> {alerts.length}
           </a>
           <button aria-label="Sair" onClick={logout}>
             <LogOut />
           </button>
         </div>
-        <small>
-          {data.u.email} · {data.u.role}
-        </small>
         <div className="row">
           <h2>{mod}</h2>
           {section && (
@@ -274,7 +372,9 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
             </div>
           </details>
         )}
-        {section ? (
+        {account ? (
+          <Account api={api} mod={mod} go={go} user={data.u} rows={rows} />
+        ) : section ? (
           <>
             <div className="row">
               <select
@@ -383,7 +483,7 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
               : "Nenhuma pendência nos próximos sete dias."}
           </div>
         ) : (
-          <Reports {...{ rows, mod, card, persist, data }} />
+          <Reports key={mod} {...{ rows, mod, card, persist, data }} />
         )}
 
         {edit && (
@@ -401,7 +501,11 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
                   {
                     ...edit,
                     d,
-                    owner: String(f.get("_owner") || edit.owner || ""),
+                    owner: String(
+                      f.get("_owner") ||
+                        (data.boss ? data.u.email : edit.owner) ||
+                        "",
+                    ),
                   },
                   f.get("Arquivo") as File,
                 );
@@ -464,7 +568,10 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
                     Responsável
                     <input
                       name="_owner"
-                      defaultValue={edit.owner || data.u.email}
+                      placeholder="Você"
+                      defaultValue={
+                        edit.owner === data.u.email ? "" : edit.owner || ""
+                      }
                     />
                   </label>
                 )}
@@ -523,7 +630,8 @@ export default function Panel({ page, mod }: { page: string; mod: string }) {
                     .map((e: any) => (
                       <details key={e.seq}>
                         <summary>
-                          {new Date(e.at).toLocaleString("pt-BR")} · {e.actor} ·{" "}
+                          {new Date(e.at).toLocaleString("pt-BR")} ·{" "}
+                          {e.actor === data.u.email ? "Você" : e.actor} ·{" "}
                           {e.action} · {name(e.record)}
                         </summary>
                         {Object.entries(JSON.parse(e.snapshot)).map(([k, v]) =>

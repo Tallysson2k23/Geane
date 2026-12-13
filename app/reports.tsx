@@ -84,7 +84,9 @@ export default function Reports({
   for (let r of list) {
     let v =
       group === "Corretor"
-        ? r.owner
+        ? r.owner === data.u.email
+          ? "Você"
+          : r.owner
         : group === "Mês"
           ? r.created.slice(0, 7)
           : group === "Ano"
@@ -220,7 +222,9 @@ export default function Reports({
         <select value={who} onChange={(e) => C(e.target.value)}>
           <option value="">Toda equipe</option>
           {Array.from(new Set(rows.map((x) => x.owner))).map((s) => (
-            <option key={s}>{s}</option>
+            <option key={s} value={s}>
+              {s === data.u.email ? "Você" : s}
+            </option>
           ))}
         </select>
         <input
